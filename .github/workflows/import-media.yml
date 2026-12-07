@@ -1,0 +1,48 @@
+name: Import market photos
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Сколько фото обработать (0 = все)"
+        required: false
+        default: "0"
+
+permissions:
+  contents: write
+
+jobs:
+  media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deps
+        run: pip install --quiet pillow requests
+
+      - name: Import photos
+        env:
+          PRICES_URL: "https://dvstore-prices.spru.run/api/prices"
+          OUT_DIR: "media"
+          WORKERS: "12"
+        run: python import_media.py
+
+      - name: Commit photos
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add media
+          if git diff --cached --quiet; then
+            echo "Изменений нет"
+          else
+            git commit -m "media: импорт рыночных фото D&V STORE (JPEG 800px)"
+            git push origin main
+          fi
